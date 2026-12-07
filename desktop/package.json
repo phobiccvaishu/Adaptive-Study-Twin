@@ -1,20 +1,33 @@
 {
   "name": "adaptive-study-twin-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Adaptive Study Twin desktop app (offline tutor)",
+  "description": "Study Twin: an offline AI tutor that learns how you study",
   "type": "module",
   "main": "src/main.js",
   "scripts": {
     "dev": "cross-env STUDYTWIN_DEV_URL=http://localhost:5173 electron .",
     "start": "electron .",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:frontend": "npm --prefix ../frontend run build",
+    "bundle": "node scripts/bundleMain.mjs",
+    "start:bundle": "npm run bundle && electron dist-electron/main.js",
+    "pack": "npm run build:frontend && npm run bundle && electron-builder --config electron-builder.config.cjs --dir",
+    "dist": "npm run build:frontend && npm run bundle && electron-builder --config electron-builder.config.cjs"
   },
   "dependencies": {
     "node-llama-cpp": "3.22.3"
   },
   "devDependencies": {
     "cross-env": "10.0.0",
-    "electron": "45.4.1"
-  }
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "productName": "Study Twin",
+  "author": {
+    "name": "Study Twin contributors"
+  },
+  "homepage": "https://github.com/phobiccvaishu/Adaptive-Study-Twin",
+  "desktopName": "study-twin.desktop"
 }

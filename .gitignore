@@ -22,3 +22,9 @@ npm-debug.log*
 *.gguf
 *.litertlm
 /models/
+
+# Desktop build output
+desktop/dist-electron/
+desktop/release/
+# Installer resources (icon) are source files
+!desktop/build/

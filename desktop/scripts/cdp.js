@@ -11,9 +11,11 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);
 
 export async function launchApp({ userDataDir, port = 9333 } = {}) {
-  const args = [appDir, `--remote-debugging-port=${port}`];
+  // STUDYTWIN_APP_BINARY=<packaged executable> drives an installed build instead of the source tree.
+  const binary = process.env.STUDYTWIN_APP_BINARY;
+  const args = [...(binary ? [] : [appDir]), `--remote-debugging-port=${port}`];
   if (userDataDir) args.push(`--user-data-dir=${userDataDir}`);
-  const child = spawn(require('electron'), args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn(binary || require('electron'), args, { stdio: ['ignore', 'ignore', 'pipe'] });
   child.stderr.on('data', () => {});
 
   let target;

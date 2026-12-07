@@ -4,7 +4,7 @@
  * narrow API exposed by preload.cjs.
  */
 
-import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, session, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ModelManager } from './modelManager.js';
@@ -16,7 +16,8 @@ import { searchImages } from './webImages.js';
 import { ImageModelManager } from './imageModel.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEV_URL = process.env.STUDYTWIN_DEV_URL || null;
+// The Vite dev server is only ever trusted when running from source, never in an installed app.
+const DEV_URL = (!app.isPackaged && process.env.STUDYTWIN_DEV_URL) || null;
 const APP_ORIGIN = 'app://bundle';
 const FRONTEND_DIST = app.isPackaged
   ? path.join(process.resourcesPath, 'frontend')
@@ -220,8 +221,10 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 840,
-    backgroundColor: '#0f172a',
-    title: 'Adaptive Study Twin',
+    minWidth: 720,
+    minHeight: 520,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#181918' : '#faf9f6', // matches --bg in index.css
+    title: 'Study Twin',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -244,7 +247,19 @@ function createWindow() {
   mainWindow.loadURL(DEV_URL || `${APP_ORIGIN}/`);
 }
 
-app.whenReady().then(async () => {
+// One copy at a time: two would share the same database and model downloads.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+  app.whenReady().then(start);
+}
+
+async function start() {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   storeReady = (async () => {
     const store = createStore(openSqlite(path.join(app.getPath('userData'), 'studytwin.db')));
@@ -260,7 +275,7 @@ app.whenReady().then(async () => {
   await manager.resumeIfInterrupted();
   images.status().then((s) => { if (s.state === 'paused' && !s.pausedByUser && s.licenceAccepted) images.download().catch(() => {}); }).catch(() => {});
   fullStatus().catch(() => {}); // warm-load an installed model
-});
+}
 
 app.on('window-all-closed', async () => {
   for (const c of activeChats.values()) c.abort();

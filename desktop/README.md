@@ -37,8 +37,8 @@ npx electron .                                   # loads frontend/dist via app:/
 
 For live UI reloads, run `npm run dev` in `frontend` and `npm run dev` here instead.
 
-The database is `studytwin.db` and models are stored in the app's user-data folder (`%APPDATA%/adaptive-study-twin-desktop/models`
-on Windows). Downloads resume automatically after a crash or restart, unless the user pressed Pause.
+The database is `studytwin.db` and models are stored in the app's user-data folder: `%APPDATA%\Study Twin` on Windows,
+`~/Library/Application Support/Study Twin` on macOS, `~/.config/Study Twin` on Linux. Downloads resume automatically after a crash or restart, unless the user pressed Pause.
 
 ## Tests
 
@@ -51,7 +51,10 @@ node scripts/electronPhase2.js <profileDir> [shotsDir]   # notes+sources, diagra
 node scripts/electronVisuals.js online <profileDir>      # Wikimedia image search + keep (needs internet)
 node scripts/electronVisuals.js offline <profileDir>     # graph + drawn picture + kept image, network off
 node scripts/electronTour.js <profileDir> [shotsDir]      # screenshots of every page, light and dark
+STUDYTWIN_APP_BINARY=<installed exe> node scripts/electronPackagedCheck.js <profileDir>   # checks an installed build
 ```
+
+Every script above also drives an installed build when `STUDYTWIN_APP_BINARY` points at its executable.
 
 ## Visuals and the internet
 
@@ -84,12 +87,89 @@ in `shared/licences/creativeml-openrail-m.txt`.
   Prompts are filtered for unsuitable content and a negative prompt is always used.
 - Linux needs the system library `libgomp1`.
 - Windows Smart App Control blocks the unsigned `sd-cli.exe` just like Electron,
-  so it needs the signed build from Phase 3.
+  so it needs a code-signed build (see "Code signing" below).
+
+## Build installers
+
+```bash
+cd desktop
+npm run pack     # unpacked app in release/<os>-unpacked, quick to test
+npm run dist     # installers in release/
+```
+
+Both commands build the UI (`frontend/dist`), bundle the main process with
+esbuild (`dist-electron/main.js`, which pulls in `../shared`), then run
+electron-builder with `electron-builder.config.cjs`.
+
+| OS | Output | Notes |
+| --- | --- | --- |
+| Windows x64 | `StudyTwin-Setup-<v>-x64.exe` (NSIS, per-user) | uninstalling keeps study data and models |
+| macOS Apple Silicon | `StudyTwin-<v>-mac-arm64.dmg` / `.zip` | ad-hoc signed only |
+| Linux x64 | `.AppImage`, `.deb` | the `.deb` depends on `libgomp1` for the picture engine |
+
+- **Build each OS on that OS.** node-llama-cpp downloads native binaries only
+  for the machine running `npm install`, so it cannot cross-package. CI does this.
+- **GPU:** installers include node-llama-cpp's CPU and Vulkan builds (Metal on
+  macOS) and leave out CUDA, which would add about 600 MB. Vulkan covers NVIDIA, AMD
+  and Intel GPUs; `STUDYTWIN_GPU=off` forces the CPU.
+- **Models are not bundled.** The app downloads the tutor model (and, if the
+  user agrees to its licence, the picture model) on first run, checks SHA-256,
+  and resumes interrupted downloads.
+- The icon is `build/icon.png`, made by `npx electron scripts/makeIcon.cjs`.
+
+Measured on a Linux x64 build: AppImage 196 MB, `.deb` 160 MB. The installed
+AppImage passed `electronPackagedCheck.js` (answer from Gemma in 16 s, a second
+launch only refocuses the first window, `STUDYTWIN_DEV_URL` ignored).
+
+## Releases (GitHub Actions)
+
+- `.github/workflows/ci.yml` runs lint, tests, the UI build and the main-process
+  bundle on every push to `main` and on pull requests.
+- `.github/workflows/release.yml` builds the installers on Windows, macOS and Linux.
+  To publish a version:
+
+  ```bash
+  # 1. bump "version" in desktop/package.json, commit
+  git tag v0.2.0
+  git push origin main v0.2.0
+  ```
+
+  The workflow refuses a tag that does not match `package.json`, runs the tests,
+  builds all installers and creates a **draft** release with them and
+  `SHA256SUMS.txt`. Check it, then press Publish on GitHub.
+  "Run workflow" on the Actions tab builds the installers as artifacts without
+  making a release.
+
+## Installing the unsigned builds
+
+The installers are not code-signed yet, so each OS warns the first time:
+
+- **Windows:** SmartScreen says "Windows protected your PC". Choose
+  *More info*, then *Run anyway*. On PCs with **Smart App Control on**, Windows
+  blocks unsigned apps completely, with no override (see below).
+- **macOS:** right-click the app, choose *Open*, then *Open*. If it says the app is damaged,
+  run `xattr -dr com.apple.quarantine "/Applications/Study Twin.app"`.
+- **Linux:** `chmod +x StudyTwin-*.AppImage` and run it, or
+  `sudo apt install ./StudyTwin-*.deb`.
+
+## Code signing (to do before a wide release)
+
+Signing removes the warnings above and is required on Windows PCs with Smart
+App Control. It needs a certificate that only the project owner can get:
+
+- **Windows:** Azure Trusted Signing (`win.azureSignOptions` in
+  `electron-builder.config.cjs`) or an OV/EV certificate (`CSC_LINK` and
+  `CSC_KEY_PASSWORD` as repository secrets).
+- **macOS:** an Apple Developer ID certificate plus notarization
+  (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
+  `APPLE_TEAM_ID`). Then remove the ad-hoc `afterPack` signing and
+  `CSC_IDENTITY_AUTO_DISCOVERY: false` in the release workflow.
 
 ## Windows Smart App Control
 
 When Smart App Control is **On**, Windows blocks unsigned native code, including
 `electron.exe` from the dev download and node-llama-cpp's `llama-addon.node`. New
-Windows 11 PCs often ship with it on. Released installers must be code-signed
-(Phase 3). For development on such a PC, use WSL (Linux Electron runs through
-WSLg) or a machine without Smart App Control.
+Windows 11 PCs often ship with it on. Installers must be code-signed (above) to
+run on those PCs. For development on such a PC, use WSL (Linux Electron runs
+through WSLg) or a machine without Smart App Control. electron-builder's
+`makensis.exe` is blocked too, so build Windows installers in CI.
