@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const studySessionSchema = mongoose.Schema({
     sessionId: { type: String, required: true, unique: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     filename: String,
     mimetype: String,
     extractedText: String,

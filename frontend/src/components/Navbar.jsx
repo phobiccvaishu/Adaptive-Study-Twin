@@ -1,61 +1,30 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { BookOpen, LayoutDashboard, Target, MessageSquare, LogOut, User } from 'lucide-react';
+import { NavLink, Link } from 'react-router-dom';
 
-const Navbar = () => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+const LINKS = [
+  { to: '/chat', label: 'Tutor' },
+  { to: '/quiz', label: 'Quiz' },
+  { to: '/study-plan', label: 'Study plan' },
+  { to: '/dashboard', label: 'Progress' },
+];
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
-
-  return (
-    <nav className="fixed top-0 w-full z-50 glass-morphism px-6 py-4 border-b border-white/10">
-      <div className="max-w-7xl mx-auto flex justify-between items-center">
-        <Link to="/" className="flex items-center gap-2 group">
-          <div className="p-2 bg-violet-600 rounded-lg group-hover:rotate-12 transition-transform">
-            <BookOpen size={24} className="text-white" />
-          </div>
-          <span className="text-xl font-bold gradient-text">Adaptive Study Twin</span>
-        </Link>
-
-        {user ? (
-          <div className="flex items-center gap-6">
-            <Link to="/dashboard" className="flex items-center gap-2 hover:text-violet-400 transition-colors">
-              <LayoutDashboard size={18} />
-              <span className="hidden sm:inline">Dashboard</span>
-            </Link>
-            <Link to="/study-plan" className="flex items-center gap-2 hover:text-violet-400 transition-colors">
-              <Target size={18} />
-              <span className="hidden sm:inline">Study Plan</span>
-            </Link>
-            <Link to="/chat" className="flex items-center gap-2 hover:text-violet-400 transition-colors">
-              <MessageSquare size={18} />
-              <span className="hidden sm:inline">AI Tutor</span>
-            </Link>
-            <div className="h-6 w-px bg-white/10 mx-2" />
-            <button 
-              onClick={handleLogout}
-              className="flex items-center gap-2 text-gray-400 hover:text-red-400 transition-colors"
-            >
-              <LogOut size={18} />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
-            <div className="w-10 h-10 rounded-full bg-violet-600/20 border border-violet-500/50 flex items-center justify-center text-violet-400">
-              <User size={20} />
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="hover:text-violet-400 transition-colors">Login</Link>
-            <Link to="/signup" className="btn-primary">Get Started</Link>
-          </div>
-        )}
-      </div>
-    </nav>
-  );
-};
+const Navbar = () => (
+  <header className="sticky top-0 z-40 h-[52px] border-b border-line bg-bg/95 backdrop-blur-sm">
+    <div className="flex h-full items-center gap-8 px-5">
+      <Link to="/chat" className="flex items-center gap-2.5 text-ink no-underline" aria-label="Study Twin home">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent font-serif text-[15px] font-semibold text-accent-ink">S</span>
+        <span className="font-serif text-[17px] font-semibold tracking-[-0.01em]">Study Twin</span>
+      </Link>
+      <nav className="flex h-full items-stretch gap-1" aria-label="Main">
+        {LINKS.map((l) => (
+          <NavLink key={l.to} to={l.to}
+            className={({ isActive }) => `relative flex items-center px-3 text-sm no-underline transition-colors ${isActive ? 'text-ink font-medium after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:rounded-full after:bg-accent' : 'text-muted hover:text-ink'}`}>
+            {l.label}
+          </NavLink>
+        ))}
+      </nav>
+      <p className="ml-auto hidden text-[13px] text-faint sm:block">Runs on this computer · works offline</p>
+    </div>
+  </header>
+);
 
 export default Navbar;

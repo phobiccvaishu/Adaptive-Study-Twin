@@ -1,0 +1,20 @@
+{
+  "name": "adaptive-study-twin-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adaptive Study Twin desktop app (offline tutor)",
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "cross-env STUDYTWIN_DEV_URL=http://localhost:5173 electron .",
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "node-llama-cpp": "3.22.3"
+  },
+  "devDependencies": {
+    "cross-env": "10.0.0",
+    "electron": "45.4.1"
+  }
+}

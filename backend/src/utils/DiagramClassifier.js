@@ -1,10 +1,10 @@
 /**
  * DiagramClassifier.js
- * Keyword-based intent classifier for educational diagram routing.
- * Returns a diagram type that maps directly to a frontend renderer.
- * 
- * Priority order matters — more specific rules first.
+ * Intent classifier for educational diagram routing.
+ * Provides legacy regex-based classifyTopic and ML microservice-backed classifyTopicML.
  */
+
+import { classifyDiagram } from '../services/mlClient.js';
 
 const BIOLOGY_TERMS = /chloroplast|mitochondria|cell|organelle|nucleus|dna|rna|protein|virus|bacteria|anatomy|heart|brain|lung|neuron|ribosome|photosynthesis|membrane|chromosome|enzyme|hormone|tissue|plant cell|animal cell|prokaryote|eukaryote/i;
 
@@ -22,6 +22,9 @@ const ARCHITECTURE_TERMS = /system design|microservices|cloud architecture|distr
 
 const TIMELINE_TERMS = /timeline|history of|evolution of|chronology|sequence of events|roadmap|milestones/i;
 
+/**
+ * Legacy synchronous regex classifier (kept UNCHANGED).
+ */
 export const classifyTopic = (topic) => {
     if (!topic) return { type: 'flowchart', confidence: 0.1 };
     const text = String(topic);
@@ -43,4 +46,60 @@ export const classifyTopic = (topic) => {
 
     // Default: always produce a flowchart — never cards
     return { type: 'flowchart', confidence: 0.3 };
+};
+
+// Rate-limiting throttle for fallback warnings (at most once per minute)
+let lastWarnTime = 0;
+function logFallbackWarning(reason) {
+    const now = Date.now();
+    if (now - lastWarnTime > 60000) {
+        lastWarnTime = now;
+        console.warn(`[ML Diagram Classifier Fallback] ${reason} - Falling back to regex classifier.`);
+    }
+}
+
+const ROUTE_TO_LEGACY_TYPE = {
+    mermaid: 'flowchart',
+    bio_svg: 'biological',
+    tree: 'tree',
+    wumpus_grid: 'grid',
+    none: 'none',
+};
+
+/**
+ * Asynchronous ML classifier with regex fallback.
+ */
+export const classifyTopicML = async (topic) => {
+    if (!topic || !String(topic).trim()) {
+        return { type: 'none', confidence: 1.0, source: 'default-empty' };
+    }
+
+    const text = String(topic).trim();
+
+    if (process.env.USE_ML_SERVICE === 'true') {
+        try {
+            const mlResult = await classifyDiagram(text);
+            const route = mlResult?.route || 'none';
+            const legacyType = ROUTE_TO_LEGACY_TYPE[route] || 'none';
+            return {
+                type: legacyType,
+                confidence: typeof mlResult?.confidence === 'number' ? mlResult.confidence : 1.0,
+                source: 'ml',
+                probabilities: mlResult?.probabilities,
+                backend: mlResult?.backend,
+                model_version: mlResult?.model_version,
+            };
+        } catch (err) {
+            logFallbackWarning(`ML service call failed (${err.message})`);
+            return {
+                ...classifyTopic(text),
+                source: 'regex-fallback',
+            };
+        }
+    }
+
+    return {
+        ...classifyTopic(text),
+        source: 'regex-fallback',
+    };
 };

@@ -1,0 +1,155 @@
+{"text": "explain the 7 layers of the OSI reference model", "label": "mermaid"}
+{"text": "draw the TCP 3-way handshake SYN SYN-ACK ACK sequence", "label": "mermaid"}
+{"text": "can you illustrate the microservice API gateway architecture", "label": "mermaid"}
+{"text": "show me the workflow of a continuous integration deployment pipeline", "label": "mermaid"}
+{"text": "explain the compiler frontend and backend phases", "label": "mermaid"}
+{"text": "draw an entity relationship diagram for a university database", "label": "mermaid"}
+{"text": "what is the process flow of the citric acid Krebs cycle", "label": "mermaid"}
+{"text": "visualize the Calvin cycle photosynthetic reactions as a loop", "label": "mermaid"}
+{"text": "diagram of a client server web architecture with load balancer", "label": "mermaid"}
+{"text": "how does DNS query resolution work step by step", "label": "mermaid"}
+{"text": "explain the state machine transitions of an operating system process", "label": "mermaid"}
+{"text": "draw a flowchart for the quicksort partitioning algorithm", "label": "mermaid"}
+{"text": "architecture diagram of Apache Kafka broker topics and consumer groups", "label": "mermaid"}
+{"text": "show the OAuth2 authorization code flow with redirect", "label": "mermaid"}
+{"text": "draw the software development lifecycle waterfall stages", "label": "mermaid"}
+{"text": "how does TLS encryption handshake work diagram", "label": "mermaid"}
+{"text": "explain MVC architecture request cycle between model view controller", "label": "mermaid"}
+{"text": "visualize the stages in a machine learning ETL pipeline", "label": "mermaid"}
+{"text": "draw the hydrological water cycle through atmosphere and ground", "label": "mermaid"}
+{"text": "diagram illustrating the nitrogen cycle and nitrogen fixing bacteria", "label": "mermaid"}
+{"text": "flowchart of customer checkout and payment processing", "label": "mermaid"}
+{"text": "show me how a reverse proxy routes traffic to backend pods", "label": "mermaid"}
+{"text": "draw the git rebase versus merge commit history diagram", "label": "mermaid"}
+{"text": "explain how a CPU executes instructions fetch decode execute", "label": "mermaid"}
+{"text": "diagram of Kubernetes master worker architecture with kubelet", "label": "mermaid"}
+{"text": "flowchart of an expert system rule inference engine", "label": "mermaid"}
+{"text": "visualize the carbon cycle between oceans biosphere and atmosphere", "label": "mermaid"}
+{"text": "draw a sequence diagram for user login and JWT issuance", "label": "mermaid"}
+{"text": "illustrate event driven architecture with message brokers and event subscribers", "label": "mermaid"}
+{"text": "flowchart for binary search algorithm execution", "label": "mermaid"}
+{"text": "show me the structure of a chloroplast with thylakoid membranes", "label": "bio_svg"}
+{"text": "draw the internal anatomy of a mitochondrion showing cristae", "label": "bio_svg"}
+{"text": "labeled diagram of an animal cell and its organelles", "label": "bio_svg"}
+{"text": "can you draw a plant cell showing the central vacuole and cell wall", "label": "bio_svg"}
+{"text": "diagram of a multipolar neuron labeled with axon dendrites and soma", "label": "bio_svg"}
+{"text": "anatomy of the human heart showing all four chambers and aorta", "label": "bio_svg"}
+{"text": "illustrate the DNA double helix showing base pairs and sugar backbone", "label": "bio_svg"}
+{"text": "cross section diagram of a kidney nephron with Bowman capsule", "label": "bio_svg"}
+{"text": "draw human lung alveoli showing capillary gas exchange interface", "label": "bio_svg"}
+{"text": "labeled diagram of the fluid mosaic phospholipid bilayer", "label": "bio_svg"}
+{"text": "show the structure of the Golgi apparatus with cis and trans cisternae", "label": "bio_svg"}
+{"text": "anatomical cross section of the human eye showing cornea and retina", "label": "bio_svg"}
+{"text": "diagram of a bacteriophage with icosahedral head and tail fibers", "label": "bio_svg"}
+{"text": "illustration of a ribosome translating mRNA into a polypeptide chain", "label": "bio_svg"}
+{"text": "draw the structure of an antibody immunoglobulin with light and heavy chains", "label": "bio_svg"}
+{"text": "cross section of a leaf showing stomata guard cells and mesophyll", "label": "bio_svg"}
+{"text": "diagram of a bacterial cell showing nucleoid capsule and flagellum", "label": "bio_svg"}
+{"text": "draw the sarcomere micro-structure with actin and myosin filaments", "label": "bio_svg"}
+{"text": "diagram of a human inner ear cochlea and semicircular canals", "label": "bio_svg"}
+{"text": "labeled anatomical drawing of human brain lobes frontal parietal temporal", "label": "bio_svg"}
+{"text": "draw the tree of life showing evolutionary divergence of phylogenetic taxa", "label": "bio_svg"}
+{"text": "illustration of rough endoplasmic reticulum studded with ribosomes", "label": "bio_svg"}
+{"text": "draw chromosome structure showing sister chromatids and centromere", "label": "bio_svg"}
+{"text": "cross section of human skin showing epidermis dermis and sweat glands", "label": "bio_svg"}
+{"text": "anatomical drawing of liver lobule with central vein and portal triads", "label": "bio_svg"}
+{"text": "diagram of a sperm cell showing acrosome midpiece with mitochondria", "label": "bio_svg"}
+{"text": "draw a synaptic cleft showing neurotransmitter vesicle exocytosis", "label": "bio_svg"}
+{"text": "structure of the eukaryotic cell nucleus with nuclear pore complexes", "label": "bio_svg"}
+{"text": "cross section diagram of an intestinal villus with lacteal capillaries", "label": "bio_svg"}
+{"text": "illustration of a lysosome fusing with an endosome for cellular digestion", "label": "bio_svg"}
+{"text": "insert 45 into a binary search tree", "label": "tree"}
+{"text": "show me an AVL tree rotation after inserting a node", "label": "tree"}
+{"text": "draw a red-black tree with valid node coloring rules", "label": "tree"}
+{"text": "visualize a min-heap after extracting the minimum root", "label": "tree"}
+{"text": "draw a prefix trie containing words cat car card cart", "label": "tree"}
+{"text": "diagram of a B-tree of order 5 showing keys and children pointers", "label": "tree"}
+{"text": "how is a B+ tree organized for disk storage indexing", "label": "tree"}
+{"text": "draw an arithmetic expression tree for 3 plus 5 times 2", "label": "tree"}
+{"text": "show a parse tree for arithmetic grammar expression", "label": "tree"}
+{"text": "visualize a segment tree built over an array of size 8", "label": "tree"}
+{"text": "can you illustrate binary tree inorder traversal sequence", "label": "tree"}
+{"text": "draw a decision tree classifying iris flower species", "label": "tree"}
+{"text": "diagram of a Fenwick binary indexed tree structure", "label": "tree"}
+{"text": "illustrate a splay tree zig-zag rotation at root", "label": "tree"}
+{"text": "draw a 2-3 search tree holding integer keys", "label": "tree"}
+{"text": "show a treap data structure combining heap and BST properties", "label": "tree"}
+{"text": "visualize a Huffman encoding tree for character frequency tables", "label": "tree"}
+{"text": "diagram of a Merkle hash tree verifying transaction blocks", "label": "tree"}
+{"text": "show preorder traversal path through this balanced binary tree", "label": "tree"}
+{"text": "postorder traversal diagram on a binary tree", "label": "tree"}
+{"text": "illustrate a level order breadth-first search on a binary tree", "label": "tree"}
+{"text": "draw a k-d tree partitioning 2D geometric plane coordinates", "label": "tree"}
+{"text": "show a compact radix tree prefix sharing structure", "label": "tree"}
+{"text": "draw an abstract syntax tree AST for a python if-else statement", "label": "tree"}
+{"text": "diagram of a Fibonacci heap with circular doubly linked trees", "label": "tree"}
+{"text": "visualize a threaded binary tree with null pointers replaced by threads", "label": "tree"}
+{"text": "illustrate binary search tree node deletion with two children", "label": "tree"}
+{"text": "show an interval tree holding overlapping schedule segments", "label": "tree"}
+{"text": "draw a quadtree recursive spatial partitioning for image quadrants", "label": "tree"}
+{"text": "visualize an octree hierarchical decomposition of 3D points", "label": "tree"}
+{"text": "draw the Wumpus World 4x4 cave grid with pits and monster", "label": "wumpus_grid"}
+{"text": "show me the Wumpus World agent sensor perceptions breeze and stench", "label": "wumpus_grid"}
+{"text": "visualize a 4x4 gridworld reinforcement learning state maze", "label": "wumpus_grid"}
+{"text": "draw an 8x8 chessboard initial setup with pawns and rooks", "label": "wumpus_grid"}
+{"text": "show a 9x9 sudoku grid with some prefilled clues", "label": "wumpus_grid"}
+{"text": "draw a minesweeper tile grid with revealed numbers and hidden flags", "label": "wumpus_grid"}
+{"text": "grid maze with obstacles from start coordinate 0,0 to goal 3,3", "label": "wumpus_grid"}
+{"text": "illustrate A* pathfinding searching on a 2D tile grid map", "label": "wumpus_grid"}
+{"text": "draw Conway Game of Life glider pattern on a 10x10 matrix grid", "label": "wumpus_grid"}
+{"text": "show a tic-tac-toe 3x3 game board state", "label": "wumpus_grid"}
+{"text": "visualize an agent navigating a frozen lake slippery grid", "label": "wumpus_grid"}
+{"text": "draw the cliff walking reinforcement learning grid with hazard tiles", "label": "wumpus_grid"}
+{"text": "illustrate an 8-puzzle sliding tile grid board", "label": "wumpus_grid"}
+{"text": "show a 6x7 connect four vertical token grid", "label": "wumpus_grid"}
+{"text": "draw a 10x10 naval battleship coordinate grid board", "label": "wumpus_grid"}
+{"text": "gridworld environment with gold at bottom right and pit at center", "label": "wumpus_grid"}
+{"text": "show a 2D occupancy grid map used for warehouse robot navigation", "label": "wumpus_grid"}
+{"text": "draw Pacman labyrinth grid with walls pellets and ghosts", "label": "wumpus_grid"}
+{"text": "visualize 4-queens solution on a 4x4 chess grid", "label": "wumpus_grid"}
+{"text": "illustrate a knight tour board covering every square on a chessboard", "label": "wumpus_grid"}
+{"text": "draw a crossword puzzle matrix grid with black and white cells", "label": "wumpus_grid"}
+{"text": "show a Sokoban warehouse puzzle grid with boxes and target marks", "label": "wumpus_grid"}
+{"text": "visualize flood fill spreading on a 2D pixel color grid", "label": "wumpus_grid"}
+{"text": "draw a classic snake game 16x16 tile grid with food and snake body", "label": "wumpus_grid"}
+{"text": "illustrate 2D lattice percolation grid with open and blocked sites", "label": "wumpus_grid"}
+{"text": "show a 4x4 Boggle letter grid board", "label": "wumpus_grid"}
+{"text": "draw a 2D cellular automata grid simulating traffic flow", "label": "wumpus_grid"}
+{"text": "Wumpus cave layout where the hunter shoots an arrow through the grid", "label": "wumpus_grid"}
+{"text": "show dynamic programming value iteration heatmap on a gridworld", "label": "wumpus_grid"}
+{"text": "visualize grid graph traversal with obstacle cells in green and red", "label": "wumpus_grid"}
+{"text": "give me study tips for preparing for my chemistry midterm", "label": "none"}
+{"text": "how can I overcome procrastination when studying late at night", "label": "none"}
+{"text": "explain the Pomodoro technique for productive revision", "label": "none"}
+{"text": "summarize the causes of the American Civil War in two paragraphs", "label": "none"}
+{"text": "what is the definition of entropy in thermodynamics and why does it increase", "label": "none"}
+{"text": "hello how can you help me study today", "label": "none"}
+{"text": "give me a motivational quote to keep studying", "label": "none"}
+{"text": "explain heap memory allocation in the Java virtual machine runtime", "label": "none"}
+{"text": "how does garbage collection work in V8 heap memory", "label": "none"}
+{"text": "how do cellular phone mobile networks communicate with base stations", "label": "none"}
+{"text": "what is the biological definition of the cellular theory in biology textbooks", "label": "none"}
+{"text": "what is the difference between affect and effect in English grammar", "label": "none"}
+{"text": "solve for x in the equation 4x minus 7 equals 25", "label": "none"}
+{"text": "write an introductory thesis statement for an essay about Hamlet", "label": "none"}
+{"text": "what are the ethical differences between utilitarianism and Kantian deontology", "label": "none"}
+{"text": "how to effectively take Cornell notes during college lectures", "label": "none"}
+{"text": "explain why the sky appears blue using Rayleigh scattering in words", "label": "none"}
+{"text": "give me advice on how to improve my GRE verbal score", "label": "none"}
+{"text": "what are the economic principles of supply and demand elasticity", "label": "none"}
+{"text": "explain the concept of cognitive dissonance in social psychology", "label": "none"}
+{"text": "how do I calculate standard deviation for a small sample of numbers", "label": "none"}
+{"text": "what was the historical significance of the Magna Carta in 1215", "label": "none"}
+{"text": "can you review my study schedule for final exam week", "label": "none"}
+{"text": "summarize the main themes of George Orwell 1984", "label": "none"}
+{"text": "tips for staying focused when reading dry academic research papers", "label": "none"}
+{"text": "explain the philosophy of existentialism as presented by Sartre", "label": "none"}
+{"text": "what is the difference between deductive and inductive reasoning methods", "label": "none"}
+{"text": "calculate compound interest on 5000 dollars invested at 6 percent for 5 years", "label": "none"}
+{"text": "how to write a polite email asking a professor for an assignment extension", "label": "none"}
+{"text": "explain what a stack frame is and how function call stacks operate in C", "label": "none"}
+{"text": "define what an operating system semaphore is in concurrency theory", "label": "none"}
+{"text": "how does memory fragmentation affect heap performance in long running servers", "label": "none"}
+{"text": "tell me about the history of the Silk Road trade route", "label": "none"}
+{"text": "explain the psychological concept of growth mindset versus fixed mindset", "label": "none"}
+{"text": "what are the three laws of motion formulated by Isaac Newton", "label": "none"}

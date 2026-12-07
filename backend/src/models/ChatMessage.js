@@ -30,6 +30,13 @@ const chatMessageSchema = mongoose.Schema(
     visual: {
       type: Object,
     },
+    // Teaching style the answer was written in (set by the study-style model).
+    style: {
+      type: String,
+    },
+    subject: {
+      type: String,
+    },
   },
   {
     timestamps: true,

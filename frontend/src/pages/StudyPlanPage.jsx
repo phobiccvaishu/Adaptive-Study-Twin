@@ -1,116 +1,137 @@
 import { useState, useEffect } from 'react';
-import api from '../services/api';
-import { Calendar, Clock, Target, CheckCircle2, ChevronRight, Loader2, Sparkles, AlertCircle } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { Check, Loader2, RefreshCw } from 'lucide-react';
+import { llm } from '../llm';
+import { useTutorStatus } from '../llm/useTutorStatus';
+import { useAuth } from '../context/useAuth';
+import { store, errorText } from '../data/store';
+import { generateStudyPlan } from '@shared/studyPlan.js';
 
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Today's plan is made on the device from quiz results and kept until tomorrow (or "Recalculate"). */
 const StudyPlanPage = () => {
+  const { user } = useAuth();
+  const tutor = useTutorStatus();
+  const tutorReady = tutor.status?.state === 'ready';
   const [plan, setPlan] = useState([]);
+  const [done, setDone] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [profile, setProfile] = useState(null);
+  const hoursPerDay = Number(user?.studyHoursPerDay) || 2;
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [planRes, profileRes] = await Promise.all([
-          api.get('/ai/study-plan'),
-          api.get('/profile')
-        ]);
-        setPlan(planRes.data);
-        setProfile(profileRes.data);
-      } catch (error) {
-        console.error('Failed to fetch plan', error);
-      } finally {
-        setLoading(false);
+  const build = async (force = false) => {
+    try {
+      const [weakTopics, analytics, learner, saved] = await Promise.all([
+        store.weakTopics({ limit: 5 }),
+        store.analytics(),
+        store.learnerProfile(),
+        store.getSetting('studyPlan.today'),
+      ]);
+      setProfile({ weakTopics, studyHoursPerDay: hoursPerDay });
+      if (!force && saved?.date === todayKey() && saved.tasks?.length) {
+        setPlan(saved.tasks);
+        setDone(saved.done || []);
+        return;
       }
-    };
-    fetchData();
-  }, []);
+      if (!tutorReady) { setPlan([]); return; }
+      const tasks = await generateStudyPlan(llm, {
+        weakTopics,
+        recentTopics: analytics.recentTopics,
+        hoursPerDay,
+        styleLabel: learner.confidence > 0 ? learner.labels[learner.primaryStyle] : null,
+        course: user?.course || '',
+      });
+      setPlan(tasks);
+      setDone([]);
+      await store.setSetting('studyPlan.today', { date: todayKey(), tasks, done: [] });
+    } catch (e) {
+      console.error('Failed to build plan', e);
+      setError(`Could not make a plan: ${errorText(e)}`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  if (loading) return (
-    <div className="pt-32 flex justify-center items-center flex-col h-screen">
-      <div className="relative w-20 h-20 mb-8">
-        <Sparkles className="absolute -top-4 -right-4 text-violet-500 animate-pulse" size={32} />
-        <div className="animate-spin rounded-full h-20 w-20 border-t-2 border-b-2 border-violet-500"></div>
-      </div>
-      <h2 className="text-2xl font-bold">Consulting your Study Twin...</h2>
-      <p className="text-gray-400 mt-2">Personalizing your daily schedule based on recent results.</p>
-    </div>
-  );
+  const hasStatus = Boolean(tutor.status);
+  useEffect(() => {
+    // Runs after the effect returns, so the plan state updates happen asynchronously.
+    if (hasStatus) queueMicrotask(() => build());
+  }, [tutorReady, hasStatus]); // eslint-disable-line react-hooks/exhaustive-deps -- rebuild only when the tutor state changes
+
+  const toggleDone = async (i) => {
+    const next = done.includes(i) ? done.filter(x => x !== i) : [...done, i];
+    setDone(next);
+    await store.setSetting('studyPlan.today', { date: todayKey(), tasks: plan, done: next }).catch(() => {});
+  };
+
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const recalc = () => { setLoading(true); setError(''); build(true); };
 
   return (
-    <div className="pt-24 px-6 pb-12 max-w-5xl mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-12">
+    <main className="page-narrow">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold mb-2 flex items-center gap-2">
-            AI <span className="gradient-text">Study Plan</span>
-          </h1>
-          <p className="text-gray-400">Custom tailored for today: {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <p className="text-[13px] text-muted">{today}</p>
+          <h1 className="page-title mt-0.5">Today's study plan</h1>
+          <p className="page-lead">About {profile?.studyHoursPerDay || hoursPerDay} hours, built from your quiz results.</p>
         </div>
-        <div className="glass-card px-6 py-3 flex items-center gap-3">
-          <Clock className="text-violet-400" size={20} />
-          <div>
-            <p className="text-xs text-gray-500">Target Hours</p>
-            <p className="font-bold">{profile?.studyHoursPerDay || 2} Hours / Day</p>
-          </div>
-        </div>
+        <button type="button" onClick={recalc} disabled={!tutorReady || loading} className="btn-secondary btn-sm">
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Make a new plan
+        </button>
       </div>
 
       {profile?.weakTopics?.length > 0 && (
-        <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-6 mb-10 flex items-start gap-4">
-          <AlertCircle className="text-rose-500 shrink-0" size={24} />
-          <div>
-            <h3 className="font-bold text-rose-400 mb-1">Focus Areas Identified</h3>
-            <p className="text-sm text-gray-400">
-              Your AI Twin noticed you're struggling with <span className="text-white font-medium">{profile.weakTopics.map(t => t.topic).join(', ')}</span>. 
-              The plan below has prioritized these for today.
-            </p>
-          </div>
+        <p className="notice-info mt-6">
+          <span className="font-medium">Focus today:</span> {profile.weakTopics.map(t => t.topic).join(', ')}.
+          <span className="text-muted"> These came up as weak spots in your recent quizzes.</span>
+        </p>
+      )}
+
+      {error && <p role="alert" className="notice-danger mt-6">{error}</p>}
+
+      {loading ? (
+        <div className="card mt-6 flex items-center gap-3 p-6 text-sm text-muted">
+          <Loader2 size={16} className="animate-spin text-accent" /> Putting today's plan together…
+        </div>
+      ) : !plan.length && !error && (
+        <div className="card mt-6 p-6 text-sm text-muted">
+          {tutorReady ? 'No plan yet. Take a quiz or two and the plan will follow your results.' : <>The tutor isn't set up yet. <Link to="/chat" className="font-medium text-accent underline underline-offset-2">Set it up in Tutor</Link> to get a daily plan.</>}
         </div>
       )}
 
-      <div className="space-y-6">
-        {plan.map((task, i) => (
-          <motion.div 
-            key={i}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="glass-card p-6 flex flex-col md:flex-row gap-6 items-start md:items-center relative overflow-hidden group"
-          >
-            <div className="absolute left-0 top-0 w-1 h-full bg-violet-600 transition-all group-hover:w-2" />
-            
-            <div className="md:w-32 flex flex-col items-center justify-center p-3 rounded-xl bg-white/5 border border-white/10">
-              <span className="text-sm font-bold text-violet-400">{task.time}</span>
-            </div>
-
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-2 py-0.5 rounded-md bg-white/5 text-xs text-gray-400 border border-white/10 uppercase tracking-tighter">
-                  {task.subject}
-                </span>
-                <div className="h-1 w-1 rounded-full bg-gray-600" />
-                <span className="text-sm text-gray-500 italic">Recommended focus</span>
-              </div>
-              <h3 className="text-xl font-bold mb-2">{task.task}</h3>
-              <p className="text-sm text-gray-400 leading-relaxed">{task.reason}</p>
-            </div>
-
-            <button className="p-3 rounded-full bg-white/5 border border-white/10 text-gray-500 hover:text-emerald-500 hover:bg-emerald-500/10 hover:border-emerald-500/50 transition-all self-center md:self-auto">
-              <CheckCircle2 size={24} />
-            </button>
-          </motion.div>
-        ))}
-      </div>
-
-      <div className="mt-12 text-center">
-        <p className="text-gray-500 text-sm mb-6 max-w-md mx-auto">
-          This plan is dynamically updated based on your quiz performance and learning speed.
-        </p>
-        <button className="px-8 py-3 rounded-xl border border-violet-500/30 bg-violet-600/5 hover:bg-violet-600/10 transition-all text-violet-400 font-bold flex items-center gap-2 mx-auto">
-          Recalculate Plan <ChevronRight size={18} />
-        </button>
-      </div>
-    </div>
+      {!loading && plan.length > 0 && (
+        <>
+          <p className="mt-8 text-[13px] text-muted">{done.length} of {plan.length} done</p>
+          <ol className="card mt-2 divide-y divide-line">
+            {plan.map((task, i) => {
+              const isDone = done.includes(i);
+              return (
+                <li key={i} className="flex gap-4 p-4">
+                  <button type="button" onClick={() => toggleDone(i)} aria-label={isDone ? 'Mark task not done' : 'Mark task done'} aria-pressed={isDone}
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${isDone ? 'border-accent bg-accent text-accent-ink' : 'border-faint bg-surface hover:border-accent'}`}>
+                    {isDone && <Check size={13} strokeWidth={3} />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h3 className={`font-medium ${isDone ? 'text-muted line-through decoration-faint' : 'text-ink'}`}>{task.task}</h3>
+                      <span className="tag">{task.subject}</span>
+                    </div>
+                    {task.reason && <p className="mt-1 text-sm leading-relaxed text-muted">{task.reason}</p>}
+                  </div>
+                  <span className="shrink-0 text-[13px] tabular-nums text-muted">{task.time}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="hint mt-3">The plan stays the same for the rest of today. It changes as your quiz results change.</p>
+        </>
+      )}
+    </main>
   );
 };
 

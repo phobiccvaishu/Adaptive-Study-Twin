@@ -1,4 +1,11 @@
 import 'dotenv/config';
+
+if (!process.env.JWT_SECRET) {
+    console.error('[FATAL STARTUP ERROR] Missing required environment variable: JWT_SECRET');
+    console.error('Please define JWT_SECRET in your backend environment configuration.');
+    process.exit(1);
+}
+
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';

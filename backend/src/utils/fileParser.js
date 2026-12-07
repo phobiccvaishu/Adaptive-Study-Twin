@@ -1,6 +1,7 @@
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const pdf = require('pdf-parse');
+const pdfModule = require('pdf-parse');
+const PDFParse = pdfModule.PDFParse || pdfModule;
 const mammoth = require('mammoth');
 
 export const parseFile = async (mimetype, buffer) => {
@@ -8,8 +9,15 @@ export const parseFile = async (mimetype, buffer) => {
 
   try {
     if (mimetype === 'application/pdf') {
-      const data = await pdf(buffer);
-      return { text: data.text || "", type: 'pdf' };
+      const parser = new PDFParse({ data: buffer });
+      try {
+        const result = await parser.getText();
+        return { text: (result && result.text) ? result.text : "", type: 'pdf' };
+      } finally {
+        if (typeof parser.destroy === 'function') {
+          await parser.destroy();
+        }
+      }
     }
 
     if (mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {

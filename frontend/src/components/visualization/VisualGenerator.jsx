@@ -1,6 +1,6 @@
 import React from 'react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
-import { ZoomIn, ZoomOut, RotateCcw, Maximize2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import MermaidDiagram from './MermaidDiagram';
 import WumpusGrid from './WumpusGrid';
 import TreeRenderer from './TreeRenderer';
@@ -72,48 +72,25 @@ const VisualGenerator = ({ visual }) => {
   const content = renderContent();
   if (!content) return null;
 
+  const zoomBtn = 'icon-btn h-7 w-7 bg-surface/90';
   return (
-    <div className="visual-container w-full max-w-3xl mx-auto my-6">
-      <TransformWrapper
-        initialScale={1}
-        minScale={0.4}
-        maxScale={4}
-        centerOnInit
-      >
+    <figure className="card w-full overflow-hidden" data-testid="diagram">
+      <TransformWrapper initialScale={1} minScale={0.4} maxScale={4} centerOnInit>
         {({ zoomIn, zoomOut, resetTransform }) => (
-          <div className="relative group rounded-3xl overflow-hidden">
-            {/* Zoom Controls */}
-            <div className="absolute top-3 right-3 z-20 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-              <button onClick={() => zoomIn()} title="Zoom In"
-                className="p-1.5 bg-slate-800/90 rounded-lg hover:bg-violet-600 text-slate-300 hover:text-white transition-all backdrop-blur-sm">
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button onClick={() => zoomOut()} title="Zoom Out"
-                className="p-1.5 bg-slate-800/90 rounded-lg hover:bg-violet-600 text-slate-300 hover:text-white transition-all backdrop-blur-sm">
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <button onClick={() => resetTransform()} title="Reset"
-                className="p-1.5 bg-slate-800/90 rounded-lg hover:bg-violet-600 text-slate-300 hover:text-white transition-all backdrop-blur-sm">
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+          <div className="group relative">
+            <div className="absolute right-2 top-2 z-20 flex gap-0.5 rounded-md border border-line bg-surface/90 p-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              <button type="button" onClick={() => zoomIn()} title="Zoom in" aria-label="Zoom in" className={zoomBtn}><ZoomIn size={14} /></button>
+              <button type="button" onClick={() => zoomOut()} title="Zoom out" aria-label="Zoom out" className={zoomBtn}><ZoomOut size={14} /></button>
+              <button type="button" onClick={() => resetTransform()} title="Reset zoom" aria-label="Reset zoom" className={zoomBtn}><RotateCcw size={14} /></button>
             </div>
-
-            <TransformComponent
-              wrapperClassName="!w-full !min-h-[350px] bg-slate-900/20 rounded-3xl"
-              contentClassName="!w-full"
-            >
-              <div className="w-full p-2">
-                {content}
-              </div>
+            <TransformComponent wrapperClassName="!w-full !min-h-[320px]" contentClassName="!w-full">
+              <div className="w-full p-4">{content}</div>
             </TransformComponent>
-
-            <div className="absolute bottom-3 right-3 text-[9px] text-slate-600 font-mono flex items-center gap-1 pointer-events-none">
-              <Maximize2 className="w-2.5 h-2.5" /> SCROLL TO ZOOM · DRAG TO PAN
-            </div>
           </div>
         )}
       </TransformWrapper>
-    </div>
+      <figcaption className="border-t border-line px-4 py-2 text-xs text-muted">Drawn on this device. Scroll to zoom, drag to move.</figcaption>
+    </figure>
   );
 };
 

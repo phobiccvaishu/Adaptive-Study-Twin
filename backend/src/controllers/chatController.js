@@ -1,5 +1,7 @@
 import ChatSession from '../models/ChatSession.js';
 import ChatMessage from '../models/ChatMessage.js';
+import StudySession from '../models/StudySession.js';
+import { ragDelete } from '../services/mlClient.js';
 
 // @desc    Get all chat sessions for a user
 // @route   GET /api/chat/sessions
@@ -44,8 +46,20 @@ export const createChatSession = async (req, res) => {
 // @route   DELETE /api/chat/sessions/:id
 export const deleteChatSession = async (req, res) => {
   try {
+    const session = await ChatSession.findById(req.params.id);
     await ChatSession.findByIdAndDelete(req.params.id);
     await ChatMessage.deleteMany({ sessionId: req.params.id });
+
+    // Best-effort cleanup of linked RAG vector store
+    if (process.env.USE_ML_SERVICE === 'true') {
+      const docSessionId = session?.documentSessionId;
+      if (docSessionId) {
+        ragDelete(docSessionId).catch((e) => {
+          console.warn(`[RAG Cleanup] Failed to delete vector store for ${docSessionId}:`, e.message);
+        });
+      }
+    }
+
     res.json({ message: 'Session deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });

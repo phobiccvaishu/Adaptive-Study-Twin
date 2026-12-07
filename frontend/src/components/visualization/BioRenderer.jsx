@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 
 /**
  * BioRenderer — SVG-based anatomical structure renderer.
@@ -26,7 +25,7 @@ const BioRenderer = ({ data }) => {
 
   const renderShape = (s) => {
     const isHovered = hoveredId === s.id;
-    const fill = s.color || '#4f46e5';
+    const fill = s.color || 'rgb(var(--accent))';
     const commonProps = {
       fill,
       fillOpacity: isHovered ? 0.45 : 0.2,
@@ -74,16 +73,16 @@ const BioRenderer = ({ data }) => {
       <g key={idx}>
         <defs>
           <marker id={`arrow-${idx}`} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-            <path d="M0,0 L0,6 L8,3 z" fill="#6366f1" opacity="0.7" />
+            <path d="M0,0 L0,6 L8,3 z" fill="rgb(var(--muted))" opacity="0.7" />
           </marker>
         </defs>
         <line x1={x1} y1={y1} x2={x2} y2={y2}
-          stroke="#6366f1" strokeWidth="1.5" strokeOpacity="0.6"
+          stroke="rgb(var(--muted))" strokeWidth="1.5" strokeOpacity="0.6"
           strokeDasharray="4 2"
           markerEnd={`url(#arrow-${idx})`}
         />
         {conn.label && (
-          <text x={mx} y={my - 6} textAnchor="middle" fill="#94a3b8" fontSize="9" fontFamily="Inter, sans-serif">
+          <text x={mx} y={my - 6} textAnchor="middle" fill="rgb(var(--muted))" fontSize="9" fontFamily="system-ui, sans-serif">
             {conn.label}
           </text>
         )}
@@ -94,14 +93,14 @@ const BioRenderer = ({ data }) => {
   const hoveredStructure = structures.find(s => s.id === hoveredId);
 
   return (
-    <div className="relative bg-[#0a0f1e] border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+    <div className="relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
+      <div className="flex items-center justify-between pb-3 border-b border-line">
         <div>
-          <h3 className="text-base font-bold text-white">{title || 'Biological Structure'}</h3>
-          <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Interactive Anatomical Diagram</p>
+          <h3 className="text-sm font-medium text-ink">{title || 'Biological Structure'}</h3>
+          <p className="text-xs text-muted mt-0.5">Interactive Anatomical Diagram</p>
         </div>
-        <div className="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] text-emerald-400 font-bold uppercase tracking-widest">
+        <div className="tag">
           Biology Mode
         </div>
       </div>
@@ -126,11 +125,8 @@ const BioRenderer = ({ data }) => {
 
         {/* Structures */}
         {structures.map((s, idx) => (
-          <motion.g
+          <g
             key={s.id || idx}
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: idx * 0.07, type: 'spring', stiffness: 200 }}
             onMouseEnter={() => setHoveredId(s.id)}
             onMouseLeave={() => setHoveredId(null)}
             style={{ cursor: 'pointer' }}
@@ -141,43 +137,44 @@ const BioRenderer = ({ data }) => {
               textAnchor="middle"
               dominantBaseline="middle"
               fill="white"
+              stroke="rgba(0,0,0,0.35)"
+              strokeWidth="0.6"
+              paintOrder="stroke"
               fontSize="11"
               fontWeight="600"
-              fontFamily="Inter, sans-serif"
+              fontFamily="system-ui, sans-serif"
               style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               {s.label.length > 18 ? s.label.substring(0, 16) + '…' : s.label}
             </text>
-          </motion.g>
+          </g>
         ))}
       </svg>
 
       {/* Hover tooltip */}
       {hoveredStructure && (
-        <motion.div
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="absolute bottom-20 left-4 right-4 bg-slate-900/95 border border-white/10 rounded-2xl p-4 backdrop-blur-md shadow-xl"
+        <div
+          className="absolute bottom-20 left-4 right-4 bg-surface border border-line rounded-md p-3 shadow-pop"
         >
           <div className="flex items-center gap-3 mb-1">
-            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: hoveredStructure.color || '#4f46e5' }} />
-            <p className="text-sm font-bold text-white">{hoveredStructure.label}</p>
+            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: hoveredStructure.color || 'rgb(var(--accent))' }} />
+            <p className="text-sm font-medium text-ink">{hoveredStructure.label}</p>
           </div>
-          <p className="text-xs text-gray-400 leading-relaxed">{hoveredStructure.description || 'Biological component'}</p>
-        </motion.div>
+          <p className="text-xs text-muted leading-relaxed">{hoveredStructure.description || 'Biological component'}</p>
+        </div>
       )}
 
       {/* Legend grid */}
-      <div className="px-4 pb-4 pt-2 grid grid-cols-2 sm:grid-cols-3 gap-2 border-t border-white/5">
+      <div className="px-4 pb-4 pt-2 grid grid-cols-2 sm:grid-cols-3 gap-2 border-t border-line">
         {structures.map((s, i) => (
           <div
             key={i}
             onMouseEnter={() => setHoveredId(s.id)}
             onMouseLeave={() => setHoveredId(null)}
-            className={`flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all ${hoveredId === s.id ? 'bg-white/10' : 'bg-white/3 hover:bg-white/5'}`}
+            className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${hoveredId === s.id ? 'bg-subtle' : 'hover:bg-subtle'}`}
           >
-            <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color || '#4f46e5' }} />
-            <span className="text-[10px] font-medium text-gray-300 truncate">{s.label}</span>
+            <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color || 'rgb(var(--accent))' }} />
+            <span className="text-xs text-ink truncate">{s.label}</span>
           </div>
         ))}
       </div>

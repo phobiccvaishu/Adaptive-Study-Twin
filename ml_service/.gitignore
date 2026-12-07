@@ -1,0 +1,11 @@
+artifacts/
+__pycache__/
+.venv/
+*.joblib
+*.pyc
+.pytest_cache/
+store/
+models_cache/
+models/hf_cache/
+data/learner/
+data/rag/

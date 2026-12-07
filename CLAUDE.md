@@ -1,0 +1,1 @@
+I want to build an AI model that learns how you prefer to study or which style of studying works best with you and then teach that particular person in the same way i dont want to take any api key from any existing model i want to buil new own model for unlimited credits.

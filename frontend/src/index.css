@@ -3,58 +3,143 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design tokens. Calm, paper-like neutrals with one accent (deep green).
+ * Values are "R G B" so Tailwind can add opacity: bg-accent/10.
+ */
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.05);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --accent-primary: #8b5cf6;
-  --accent-secondary: #ec4899;
+  color-scheme: light;
+  --bg: 250 249 246;
+  --surface: 255 255 255;
+  --subtle: 243 241 236;
+  --line: 226 223 216;
+  --ink: 29 28 26;
+  --muted: 104 100 93;
+  --faint: 148 144 136;
+  --accent: 30 94 74;
+  --accent-soft: 230 240 234;
+  --accent-ink: 255 255 255;
+  --danger: 178 58 46;
+  --danger-soft: 251 236 233;
+  --warn: 146 98 6;
+  --warn-soft: 251 243 222;
+  --ok: 33 120 76;
+  --ok-soft: 230 243 235;
+  --chart-2: 196 112 44;
+  --chart-3: 70 104 168;
+  --chart-4: 150 70 120;
 }
 
-body {
-  @apply bg-[#0f172a] text-gray-100 min-h-screen font-sans;
-}
-
-.glass-card {
-  @apply bg-white/5 backdrop-blur-lg border border-white/10 rounded-2xl;
-}
-
-.glass-morphism {
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-@layer utilities {
-  .visual-card {
-    @apply bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden;
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: 24 25 24;
+    --surface: 31 33 32;
+    --subtle: 39 41 40;
+    --line: 54 57 55;
+    --ink: 234 232 227;
+    --muted: 168 164 156;
+    --faint: 122 119 113;
+    --accent: 116 190 158;
+    --accent-soft: 33 53 45;
+    --accent-ink: 18 32 26;
+    --danger: 238 124 108;
+    --danger-soft: 62 33 30;
+    --warn: 228 182 96;
+    --warn-soft: 56 45 24;
+    --ok: 122 202 152;
+    --ok-soft: 29 50 38;
+    --chart-2: 232 156 92;
+    --chart-3: 132 164 222;
+    --chart-4: 206 132 180;
   }
-  
-  .textbook-label {
-    @apply text-[10px] font-bold text-slate-500 uppercase tracking-tighter;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-bg text-ink font-sans antialiased min-h-screen;
+    font-size: 15px;
+    line-height: 1.5;
   }
+  h1, h2, h3 { @apply text-ink; }
+  :focus-visible { @apply outline-none ring-2 ring-accent/50 ring-offset-2 ring-offset-bg; }
+  ::selection { @apply bg-accent/20; }
+  a { @apply text-accent; }
 }
 
-.gradient-text {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-violet-400 to-emerald-400 font-bold;
+@layer components {
+  .page { @apply mx-auto w-full max-w-5xl px-6 pt-10 pb-16; }
+  .page-narrow { @apply mx-auto w-full max-w-2xl px-6 pt-10 pb-16; }
+  .page-title { @apply font-serif text-[28px] leading-tight font-semibold tracking-[-0.01em]; }
+  .page-lead { @apply mt-1.5 text-muted; }
+  .section-title { @apply font-serif text-lg font-semibold; }
+
+  .card { @apply rounded-lg border border-line bg-surface shadow-card; }
+  .card-pad { @apply p-5; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors
+      disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+  }
+  .btn-primary { @apply btn bg-accent text-accent-ink hover:bg-accent/90; }
+  .btn-secondary { @apply btn border border-line bg-surface text-ink hover:bg-subtle; }
+  .btn-ghost { @apply btn text-muted hover:bg-subtle hover:text-ink; }
+  .btn-danger { @apply btn border border-line bg-surface text-danger hover:bg-danger-soft; }
+  .btn-sm { @apply px-2.5 py-1.5 text-[13px]; }
+  .btn-lg { @apply px-5 py-2.5 text-[15px]; }
+  .icon-btn { @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-ink disabled:opacity-50; }
+
+  .input {
+    @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint
+      transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60;
+  }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+  .hint { @apply text-[13px] text-muted; }
+
+  .chip { @apply inline-flex max-w-[240px] items-center gap-1 rounded-md border border-line bg-surface py-1 pl-2.5 pr-1 text-[13px] text-ink; }
+  .tag { @apply inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium bg-subtle text-muted; }
+
+  .notice { @apply rounded-md border px-3.5 py-2.5 text-sm; }
+  .notice-info { @apply notice border-line bg-subtle text-ink; }
+  .notice-warn { @apply notice border-warn/30 bg-warn-soft text-ink; }
+  .notice-danger { @apply notice border-danger/30 bg-danger-soft text-ink; }
+
+  .progress { @apply h-1.5 w-full overflow-hidden rounded-full bg-subtle; }
+  .progress > div { @apply h-full rounded-full bg-accent transition-[width] duration-300; }
+
+  .stat-label { @apply text-[13px] text-muted; }
+  .stat-value { @apply mt-1 font-serif text-2xl font-semibold tabular-nums; }
+
+  .error-text { @apply text-[13px] text-danger; }
 }
 
-.btn-primary {
-  @apply px-6 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 transition-all duration-300 font-semibold shadow-lg shadow-violet-900/20 active:scale-95;
-}
+/* Long-form answers from the tutor */
+.answer { @apply max-w-prose text-[15px] leading-[1.7] text-ink; }
+.answer > * + * { margin-top: 0.75em; }
+.answer h3, .answer h4 { @apply font-serif font-semibold text-ink; margin-top: 1.1em; }
+.answer h3 { font-size: 1.125rem; }
+.answer h4 { font-size: 1rem; }
+.answer ul { @apply list-disc pl-5; }
+.answer ol { @apply list-decimal pl-5; }
+.answer li + li { margin-top: 0.3em; }
+.answer li::marker { @apply text-faint; }
+.answer strong { @apply font-semibold; }
+.answer code { @apply rounded bg-subtle px-1 py-0.5 font-mono text-[0.88em]; }
+.answer pre { @apply overflow-x-auto rounded-md border border-line bg-subtle p-3 font-mono text-[13px] leading-relaxed; }
+.answer pre code { @apply bg-transparent p-0; }
+.answer blockquote { @apply border-l-2 border-line pl-3 text-muted; }
+.answer hr { @apply my-5 border-0 border-t border-line; }
+.answer .table-wrap { @apply overflow-x-auto rounded-md border border-line; }
+.answer table { @apply w-full border-collapse text-sm; }
+.answer th { @apply border-b border-line bg-subtle px-3 py-2 text-left font-medium; }
+.answer td { @apply border-b border-line px-3 py-2 align-top; }
+.answer tr:last-child td { @apply border-b-0; }
+.answer .math { font-family: ui-serif, Georgia, 'Times New Roman', serif; font-style: italic; white-space: nowrap; }
+.answer .math sup, .answer .math sub { font-size: 0.72em; font-style: normal; line-height: 0; }
 
-.input-field {
-  @apply w-full bg-white/5 border border-white/10 rounded-xl py-3 pr-4 focus:outline-none focus:border-violet-500 transition-all;
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  @apply bg-transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  @apply bg-white/10 rounded-full hover:bg-white/20;
-}
+/* Scrollbars */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply rounded-full border-[3px] border-solid border-transparent bg-line bg-clip-padding; }
+::-webkit-scrollbar-thumb:hover { @apply bg-faint; }

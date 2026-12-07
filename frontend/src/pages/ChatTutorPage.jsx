@@ -1,515 +1,442 @@
 import { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
-import { generateImageFromPrompt } from '../services/imageService';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { llm } from '../llm';
+import { useTutorStatus } from '../llm/useTutorStatus';
+import TutorSetup from '../components/TutorSetup';
+import { store, migrateLegacyChats, errorText } from '../data/store';
+import { ACCEPTED_FILES } from '../data/parseFile';
+import { uploadFiles, describeUpload } from '../data/uploads';
+import { ReferenceList } from '../components/References';
+import { makeCite } from '../components/cite';
+import Markdown from '../components/Markdown';
+import NotesLibrary from '../components/NotesLibrary';
+import { prepareTutorTurn, sourcesForAnswer } from '@shared/tutor.js';
 import {
-  Send, User, Brain, Sparkles, Trash2, Paperclip,
-  Plus, MessageSquare, ChevronLeft, ChevronRight,
-  Clock, Search, BarChart3, RotateCcw
+  ArrowUp, Paperclip, Plus, Search, Square, ThumbsUp, ThumbsDown, X, Trash2, PanelLeft, ListChecks, Loader2,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import VisualGenerator from '../components/visualization/VisualGenerator';
+import AnswerVisuals, { VisualView } from '../components/visualization/AnswerVisuals';
 
-const Loader2 = ({ className, size }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
-    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-  </svg>
-);
+const NEW_SESSION = 'New Study Session';
 
 const ChatTutorPage = () => {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [sessions, setSessions] = useState([]);
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState('');
-  const [fileContext, setFileContext] = useState('');
-  const [documentSessionId, setDocumentSessionId] = useState(null);
-  const [fileLoading, setFileLoading] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [fileLoading, setFileLoading] = useState(null); // {index, total, name} while reading files
+  const [openRefs, setOpenRefs] = useState({}); // message index -> open reference number
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 900);
   const [searchQuery, setSearchQuery] = useState('');
   const messagesEndRef = useRef(null);
-
-  useEffect(() => { fetchSessions(); }, []);
-
-  useEffect(() => {
-    if (currentSessionId) {
-      fetchMessages(currentSessionId);
-    } else {
-      setMessages([{
-        role: 'assistant',
-        content: "Hello! I'm your Adaptive Study Twin. Choose a session or start a new one to begin learning."
-      }]);
-    }
-  }, [currentSessionId]);
+  const abortRef = useRef(null);
+  const [streaming, setStreaming] = useState(false);
+  const [nextTopicSuggestion, setNextTopicSuggestion] = useState(null);
+  const tutor = useTutorStatus();
+  const tutorReady = tutor.status?.state === 'ready';
+  const currentSession = sessions.find(s => s._id === currentSessionId);
+  // Notes attached to this session (kept on the session in the database).
+  const activeDocs = currentSession?.documents || [];
 
   const fetchSessions = async () => {
     try {
-      const { data } = await api.get('/chat/sessions');
+      const data = await store.listSessions();
       setSessions(data);
-      if (data.length > 0 && !currentSessionId) setCurrentSessionId(data[0]._id);
-    } catch (err) {
-      console.error('Failed to fetch sessions', err);
+      const wanted = searchParams.get('session');
+      if (wanted && data.some(s => s._id === wanted)) setCurrentSessionId(wanted);
+      else if (data.length > 0 && !currentSessionId) setCurrentSessionId(data[0]._id);
+    } catch (e) {
+      setMessages([{ role: 'assistant', content: errorText(e), isError: true }]);
     }
   };
 
-  const fetchMessages = async (id) => {
-    setLoading(true);
-    try {
-      const { data } = await api.get(`/chat/sessions/${id}/messages`);
-      setMessages(data.length > 0
-        ? data
-        : [{ role: 'assistant', content: "New session started. What would you like to study today?" }]
-      );
-    } catch (err) {
-      console.error('Failed to fetch messages', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    migrateLegacyChats().then(fetchSessions);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- load once on open
+
+  // Load the chosen chat. Clearing happens where the session is unset (delete).
+  useEffect(() => {
+    if (!currentSessionId) return undefined;
+    let alive = true; // ignore a slow load if the student already switched chats
+    store.getMessages(currentSessionId)
+      .then((data) => { if (alive) { setOpenRefs({}); setMessages(data); } })
+      .catch((e) => { if (alive) setMessages([{ role: 'assistant', content: errorText(e), isError: true }]); });
+    return () => { alive = false; };
+  }, [currentSessionId]);
 
   const createNewSession = async () => {
-    try {
-      const { data } = await api.post('/chat/sessions', { title: 'New Study Session' });
-      setSessions(prev => [data, ...prev]);
-      setCurrentSessionId(data._id);
-    } catch (err) {
-      console.error('Failed to create session', err);
-    }
+    const data = await store.createSession(NEW_SESSION);
+    setSessions(prev => [data, ...prev]);
+    setCurrentSessionId(data._id);
+    return data;
   };
 
   const deleteSession = async (id, e) => {
     e.stopPropagation();
     if (!window.confirm('Delete this conversation?')) return;
+    await store.deleteSession(id);
+    setSessions(prev => prev.filter(s => s._id !== id));
+    if (currentSessionId === id) { setCurrentSessionId(null); setMessages([]); }
+  };
+
+  const setSessionDocs = (sessionId, documents) =>
+    setSessions(prev => prev.map(s => s._id === sessionId ? { ...s, documents } : s));
+
+  const attachDocuments = async (docs) => {
+    if (!docs.length) return;
+    let sessionId = currentSessionId;
+    if (!sessionId) sessionId = (await createNewSession())._id;
+    const documents = await store.addSessionDocuments(sessionId, docs.map(d => d.id));
+    setSessionDocs(sessionId, documents);
+    return documents;
+  };
+
+  // Notes are read on this device, split into passages and indexed for search.
+  const handleFileUpload = async (e) => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    setFileLoading({ index: 0, total: files.length, name: files[0].name });
     try {
-      await api.delete(`/chat/sessions/${id}`);
-      setSessions(prev => prev.filter(s => s._id !== id));
-      if (currentSessionId === id) setCurrentSessionId(null);
+      const result = await uploadFiles(files, { onProgress: setFileLoading });
+      if (result.added.length) await attachDocuments(result.added);
+      setMessages(prev => [...prev, { role: 'assistant', notice: true, content: describeUpload(result), isError: !result.added.length }]);
     } catch (err) {
-      console.error('Failed to delete session', err);
+      alert(`Could not add those files: ${errorText(err)}`);
+    } finally {
+      setFileLoading(null);
     }
   };
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    setFileLoading(true);
+  const attachFromLibrary = async (docs) => {
     try {
-      const { data } = await api.post('/ai/upload', formData);
-      setFileContext(data.text);
-      setDocumentSessionId(data.sessionId);
+      await attachDocuments(docs);
+      setMessages(prev => [...prev, {
+        role: 'assistant', notice: true,
+        content: `Now also using: ${docs.map(d => `"${d.name}"`).join(', ')}.`,
+      }]);
     } catch (err) {
-      alert('Failed to parse file. Please ensure it is a valid PDF, DOCX, PPTX, or Image.');
-    } finally {
-      setFileLoading(false);
+      alert(errorText(err));
     }
+  };
+
+  const removeDocument = async (documentId) => {
+    if (!currentSessionId) return;
+    setSessionDocs(currentSessionId, await store.removeSessionDocument(currentSessionId, documentId));
   };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const [nextTopicSuggestion, setNextTopicSuggestion] = useState(null);
+  const stopGeneration = () => abortRef.current?.abort();
+
+  const patchMessage = (index, patch) => setMessages(prev => prev.map((m, i) => i === index ? { ...m, ...patch } : m));
+
+  const rate = async (index, value) => {
+    const m = messages[index];
+    if (!m?.id) return;
+    const next = m.feedback === value ? 0 : value;
+    patchMessage(index, { feedback: next || null });
+    try { await store.rateMessage(m.id, next); } catch (e) { console.warn(e); }
+  };
+
+  const questionBefore = (index) => [...messages.slice(0, index)].reverse().find(x => x.role === 'user')?.content || '';
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!input.trim() || loading) return;
+    if (!input.trim() || loading || !tutorReady) return;
 
     setLoading(true);
     setNextTopicSuggestion(null);
 
+    let sessionId = currentSessionId;
+    let sessionTitle = currentSession?.title;
+    const currentInput = input;
+    if (!sessionId) {
+      const created = await store.createSession(currentInput.substring(0, 30));
+      sessionId = created._id;
+      sessionTitle = created.title;
+      setCurrentSessionId(sessionId);
+      setSessions(prev => [created, ...prev]);
+    }
+
+    setInput('');
+    const history = messages
+      .filter(m => (m.role === 'user' || m.role === 'assistant') && m.content && !m.isError && !m.notice)
+      .map(m => ({ role: m.role, content: m.content }));
+    setMessages(prev => [...prev, { role: 'user', content: currentInput }, { role: 'assistant', content: '', streaming: true }]);
+    setLoadingStatus(activeDocs.length ? `Searching ${activeDocs.length > 1 ? `${activeDocs.length} documents` : 'your notes'}...` : 'Thinking on this device...');
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setStreaming(true);
+    let answer = '';
+    const updateLast = (patch) => setMessages(prev => {
+      const next = [...prev];
+      next[next.length - 1] = { ...next[next.length - 1], ...patch };
+      return next;
+    });
+
     try {
-      let sessionId = currentSessionId;
-      if (!sessionId) {
-        const { data } = await api.post('/chat/sessions', { title: input.substring(0, 30) });
-        sessionId = data._id;
-        setCurrentSessionId(sessionId);
-        setSessions(prev => [data, ...prev]);
-      }
-
-      const currentInput = input;
-      setInput('');
-      setMessages(prev => [...prev, { role: 'user', content: currentInput }]);
-      setLoadingStatus('Academic Assistant is thinking...');
-
-      // --- PIPELINE A: TEXT RESPONSE ---
-      const { data: chatData } = await api.post('/ai/chat', {
-        message: currentInput,
-        history: messages.map(m => ({ role: m.role, content: m.content })),
-        context: fileContext,
-        sessionId,
+      const turn = await prepareTutorTurn(store, {
+        question: currentInput,
+        subject: sessionTitle && sessionTitle !== NEW_SESSION ? sessionTitle : currentInput.slice(0, 60),
+        documentIds: activeDocs.map(d => d.id),
+        history,
       });
+      setLoadingStatus('Thinking on this device...');
+      const final = await llm.chat(turn.messages, {
+        signal: controller.signal,
+        onToken: (t) => {
+          answer += t;
+          if (answer.length === t.length) setLoading(false); // first token: hide the typing dots
+          updateLast({ content: answer });
+        },
+      });
+      const stopped = controller.signal.aborted;
+      answer = final || answer;
+      const sources = sourcesForAnswer(answer, turn.sources);
+      updateLast({ content: answer || (stopped ? '(stopped)' : ''), streaming: false, stopped, sources, style: turn.style });
+      const saved = await store.appendMessages(sessionId, [
+        { role: 'user', content: currentInput },
+        { role: 'assistant', content: answer || '(stopped)', stopped, style: turn.style, sources },
+      ]);
+      updateLast({ id: saved[1].id });
 
-      // Update UI with text immediately
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: chatData.message,
-        visual: null,
-        visualLoading: true // Show loading state for diagram
-      }]);
+      const nextStep = /\*\*Next Step:\*\*\s*(.+)/i.exec(answer);
+      if (nextStep) setNextTopicSuggestion(nextStep[1].replace(/[*_`]/g, '').trim().slice(0, 80));
 
-      setLoading(false); 
-
-      // --- PIPELINE B: ASYNC VISUALIZATION ---
-      const fetchVisual = async () => {
-        try {
-          const { data: visualData } = await api.post('/ai/visualize', {
-            topic: currentInput,
-            context: chatData.message.substring(0, 500)
-          });
-
-          setMessages(prev => {
-            const newMessages = [...prev];
-            const lastMsg = newMessages[newMessages.length - 1];
-            if (lastMsg && lastMsg.role === 'assistant') {
-              lastMsg.visual = visualData;
-              lastMsg.visualLoading = false;
-            }
-            return newMessages;
-          });
-        } catch (vErr) {
-          console.warn('[Visualization Engine] Schema generation skipped or failed.');
-          setMessages(prev => {
-            const newMessages = [...prev];
-            const lastMsg = newMessages[newMessages.length - 1];
-            if (lastMsg && lastMsg.role === 'assistant') {
-              lastMsg.visualLoading = false;
-            }
-            return newMessages;
-          });
-        }
-      };
-
-      // Start visual generation in background (don't await)
-      fetchVisual();
-
-      // Rename session if it's new
-      const currentSession = sessions.find(s => s._id === sessionId);
-      if (currentSession?.title === 'New Study Session') {
+      if (sessionTitle === NEW_SESSION) {
         const newTitle = currentInput.substring(0, 30);
-        await api.put(`/chat/sessions/${sessionId}`, { title: newTitle });
-        setSessions(prev => prev.map(s =>
-          s._id === sessionId ? { ...s, title: newTitle } : s
-        ));
+        await store.renameSession(sessionId, newTitle);
+        setSessions(prev => prev.map(s => s._id === sessionId ? { ...s, title: newTitle } : s));
       }
-
     } catch (err) {
       console.error(err);
-      const errMsg = err.response?.data?.message || "Sorry, I had trouble connecting. Please try again.";
-      setMessages(prev => [...prev, { role: 'assistant', content: errMsg }]);
+      updateLast({ content: `Sorry, the tutor hit a problem: ${errorText(err)}`, streaming: false, isError: true });
     } finally {
+      abortRef.current = null;
+      setStreaming(false);
       setLoading(false);
       setLoadingStatus('');
     }
+  };
+
+  const startQuiz = () => {
+    const subject = currentSession?.title && currentSession.title !== NEW_SESSION ? currentSession.title : 'Adaptive Study';
+    const topic = nextTopicSuggestion || subject;
+    const params = new URLSearchParams({ topic, subject });
+    if (activeDocs.length) params.set('docs', activeDocs.map(d => d.id).join(','));
+    navigate(`/quiz?${params}`);
   };
 
   const filteredSessions = sessions.filter(s =>
     s.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const cleanAnswer = (text) => String(text || '')
+    .replace(/<visual_json>[\s\S]*?<\/visual_json>/gi, '')
+    .replace(/```(?:json)?\s*\{[\s\S]*?type["']\s*:\s*["'][^"']+["'][\s\S]*?\}\s*```/gi, '')
+    .replace(/```(?:json)?\s*```/gi, '')
+    .trim();
+
+  const isEmpty = messages.filter(m => !m.notice).length === 0;
+
   return (
-    <div className="pt-16 h-screen bg-[#020617] flex overflow-hidden">
+    <div className="flex h-[calc(100vh-52px)] overflow-hidden">
+      {/* Conversations */}
+      {sidebarOpen && (
+        <aside className="flex w-[264px] shrink-0 flex-col border-r border-line bg-subtle/50" aria-label="Conversations">
+          <div className="space-y-2 p-3">
+            <button type="button" onClick={createNewSession} className="btn-secondary w-full justify-start" aria-label="New chat">
+              <Plus size={16} /> New chat
+            </button>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" size={14} />
+              <input type="search" placeholder="Search chats" aria-label="Search chats" value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)} className="input py-1.5 pl-8 text-[13px]" />
+            </div>
+          </div>
+          <nav className="flex-1 overflow-y-auto px-2 pb-3">
+            {filteredSessions.length === 0 && (
+              <p className="px-2 py-6 text-center text-[13px] text-faint">{sessions.length ? 'No chats match.' : 'Your chats will appear here.'}</p>
+            )}
+            <ul className="space-y-px">
+              {filteredSessions.map((session) => {
+                const active = currentSessionId === session._id;
+                return (
+                  <li key={session._id}>
+                    <div className={`group flex items-center rounded-md ${active ? 'bg-surface shadow-card ring-1 ring-line' : 'hover:bg-surface/70'}`}>
+                      <button type="button" onClick={() => setCurrentSessionId(session._id)} aria-current={active ? 'page' : undefined}
+                        className="min-w-0 flex-1 px-2.5 py-2 text-left">
+                        <span className={`block truncate text-[13.5px] ${active ? 'font-medium text-ink' : 'text-ink/85'}`}>{session.title}</span>
+                        <span className="block text-xs text-faint">
+                          {new Date(session.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                          {session.documents?.length ? ` · ${session.documents.length} ${session.documents.length === 1 ? 'note' : 'notes'}` : ''}
+                        </span>
+                      </button>
+                      <button type="button" onClick={(e) => deleteSession(session._id, e)} aria-label={`Delete chat ${session.title}`}
+                        className="mr-1 rounded p-1.5 text-faint opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger focus:opacity-100 group-hover:opacity-100">
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </aside>
+      )}
 
-      {/* Sidebar */}
-      <motion.aside
-        initial={false}
-        animate={{ width: sidebarOpen ? 320 : 0, opacity: sidebarOpen ? 1 : 0 }}
-        className="bg-[#0f172a] border-r border-white/5 flex flex-col h-full overflow-hidden relative z-20"
-      >
-        <div className="p-4 border-b border-white/5 flex items-center justify-between">
-          <h2 className="font-bold text-sm tracking-widest uppercase text-gray-500">History</h2>
-          <button
-            onClick={createNewSession}
-            className="p-2 bg-violet-600 hover:bg-violet-700 rounded-lg transition-colors"
-          >
-            <Plus size={16} />
+      {/* Conversation */}
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
+          <button type="button" onClick={() => setSidebarOpen(o => !o)} className="icon-btn" aria-label={sidebarOpen ? 'Hide chats' : 'Show chats'}>
+            <PanelLeft size={18} />
           </button>
-        </div>
-
-        <div className="p-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 text-gray-500" size={14} />
-            <input
-              type="text"
-              placeholder="Search chats..."
-              className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-xs focus:outline-none focus:border-violet-500"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
-          {filteredSessions.map((session) => (
-            <div
-              key={session._id}
-              onClick={() => setCurrentSessionId(session._id)}
-              className={`p-3 rounded-xl cursor-pointer flex items-center justify-between group transition-all ${currentSessionId === session._id
-                ? 'bg-violet-600/20 border border-violet-500/30'
-                : 'hover:bg-white/5 border border-transparent'
-                }`}
-            >
-              <div className="flex items-center gap-3 overflow-hidden">
-                <MessageSquare
-                  size={16}
-                  className={currentSessionId === session._id ? 'text-violet-400' : 'text-gray-500'}
-                />
-                <span className={`text-sm truncate ${currentSessionId === session._id ? 'text-white font-medium' : 'text-gray-400'
-                  }`}>
-                  {session.title}
-                </span>
-              </div>
-              <button
-                onClick={(e) => deleteSession(session._id, e)}
-                className="opacity-0 group-hover:opacity-100 p-1 hover:text-rose-500 transition-all"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className="p-4 border-t border-white/5 bg-black/20">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center font-bold text-xs uppercase">
-              {user?.name?.substring(0, 2)}
-            </div>
-            <div className="overflow-hidden">
-              <p className="text-sm font-bold truncate">{user?.name}</p>
-              <p className="text-[10px] text-gray-500 uppercase tracking-widest">Premium Plan</p>
-            </div>
-          </div>
-        </div>
-      </motion.aside>
-
-      {/* Sidebar Toggle */}
-      <button
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="fixed top-1/2 -translate-y-1/2 z-30 p-1 bg-[#0f172a] border border-white/10 rounded-r-xl text-gray-500 hover:text-white transition-all shadow-xl"
-        style={{ left: sidebarOpen ? 320 : 0 }}
-      >
-        {sidebarOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
-      </button>
-
-      {/* Main Chat */}
-      <main className="flex-1 flex flex-col relative bg-[#020617]">
-
-        {/* Header */}
-        <header className="p-4 border-b border-white/5 flex items-center justify-between bg-[#020617]/80 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-violet-600/20 rounded-xl">
-              <Brain size={24} className="text-violet-400" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold flex items-center gap-2">
-                Adaptive <span className="gradient-text">Study Twin</span>
-              </h1>
-              <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-                {currentSessionId
-                  ? sessions.find(s => s._id === currentSessionId)?.title
-                  : 'Select a session'}
-              </p>
-            </div>
-          </div>
-          <div className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-            LIVE ANALYSIS
-          </div>
+          <h1 className="truncate text-sm font-medium text-ink">{currentSession?.title || 'New chat'}</h1>
+          {activeDocs.length > 0 && <span className="tag ml-1">{activeDocs.length} {activeDocs.length === 1 ? 'note' : 'notes'} attached</span>}
         </header>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide">
-          <AnimatePresence>
-            {messages.map((m, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`flex gap-6 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}
-              >
-                <div className={`w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center border shadow-xl ${m.role === 'user'
-                  ? 'bg-violet-600 border-violet-500 text-white'
-                  : 'bg-[#1e293b] border-white/5 text-emerald-400'
-                  }`}>
-                  {m.role === 'user' ? <User size={20} /> : <Brain size={20} />}
-                </div>
+        <div className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[760px] px-6 py-8">
+            {!tutorReady && <div className="mb-8"><TutorSetup tutor={tutor} /></div>}
 
-                <div className="max-w-[75%] space-y-4">
-                  <div className={`p-5 rounded-3xl shadow-2xl ${m.role === 'user'
-                    ? 'bg-violet-600 text-white rounded-tr-none'
-                    : 'bg-[#1e293b] text-gray-200 rounded-tl-none border border-white/5'
-                    }`}>
-                    {m.content && (
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                        {m.content
-                          .replace(/<visual_json>[\s\S]*?<\/visual_json>/gi, '')
-                          .replace(/```(?:json)?\s*\{[\s\S]*?type["']\s*:\s*["'][^"']+["'][\s\S]*?\}\s*```/gi, '')
-                          .replace(/\{[\s\S]*?type["']\s*:\s*["'][^"']+["'][\s\S]*?\}/gi, '')
-                          .replace(/```(?:json)?\s*```/gi, '')
-                          .trim()}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Programmatic Visualization */}
-                  {m.visualLoading && (
-                    <motion.div 
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="w-full h-[300px] bg-white/5 rounded-3xl border border-dashed border-white/20 flex flex-col items-center justify-center gap-4 mt-4 overflow-hidden relative"
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-shimmer" />
-                      <RotateCcw className="w-8 h-8 text-violet-400/50 animate-spin" />
-                      <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Constructing Structural Diagram...</p>
-                    </motion.div>
-                  )}
-
-                  {m.visual && (
-                    <VisualGenerator visual={m.visual} />
-                  )}
-
-                  {/* Quiz Trigger */}
-                  {m.role === 'assistant' && (m.content?.toLowerCase().includes('quiz') || m.content?.toLowerCase().includes('next topic') || nextTopicSuggestion) && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-4"
-                    >
-                      <button
-                        onClick={() => {
-                          const topic = nextTopicSuggestion || sessions.find(s => s._id === currentSessionId)?.title || "Current Lesson";
-                          const subject = sessions.find(s => s._id === currentSessionId)?.title || "Adaptive Study";
-                          window.location.href = `/quiz?topic=${encodeURIComponent(topic)}&subject=${encodeURIComponent(subject)}`;
-                        }}
-                        className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-bold shadow-lg shadow-emerald-900/20 transition-all group"
-                      >
-                        <BarChart3 className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                        Start Knowledge Check: {nextTopicSuggestion || "Current Topic"}
-                      </button>
-                    </motion.div>
-                  )}
-
-                  {/* Image Display (Fallback) */}
-                  {m.imageUrl && (
-                    <motion.div
-                      initial={{ scale: 0.9, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      className="rounded-3xl overflow-hidden border border-white/10 shadow-2xl relative group max-w-md bg-white/5 p-2"
-                    >
-                      <img
-                        src={m.imageUrl}
-                        alt="AI Visual"
-                        className="w-full h-auto rounded-2xl group-hover:scale-[1.02] transition-transform duration-700"
-                        onLoad={() => console.log('✅ Image loaded:', m.imageUrl)}
-                        onError={(e) => {
-                          console.error('❌ Image failed:', m.imageUrl);
-                          if (!e.target.dataset.retried && m.imageUrl.startsWith('http')) {
-                            e.target.dataset.retried = 'true';
-                            e.target.src = m.imageUrl + (m.imageUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
-                          } else {
-                            e.target.parentElement.style.display = 'none';
-                          }
-                        }}
-                      />
-                      <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/20 shadow-xl z-10">
-                        <div className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-                        <span className="text-[10px] font-bold text-white tracking-widest uppercase">
-                          {m.imageUrl && m.imageUrl.startsWith('data:') ? 'Source: Document' : 'Source: Web'}
-                        </span>
-                      </div>
-                    </motion.div>
-                  )}
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-
-          {/* Loading indicator */}
-          {loading && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="flex gap-6"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-[#1e293b] border border-white/5 flex items-center justify-center text-emerald-400">
-                <Brain size={20} className="animate-pulse" />
-              </div>
-              <div className="bg-[#1e293b] p-5 rounded-3xl rounded-tl-none border border-white/5 flex items-center gap-4">
-                <div className="flex gap-1.5">
-                  {[0, 0.2, 0.4].map((delay, i) => (
-                    <motion.div
-                      key={i}
-                      animate={{ scale: [1, 1.5, 1] }}
-                      transition={{ repeat: Infinity, duration: 1, delay }}
-                      className="w-2 h-2 bg-violet-400 rounded-full"
-                    />
-                  ))}
-                </div>
-                <span className="text-xs text-gray-500 font-medium italic">{loadingStatus}</span>
-              </div>
-            </motion.div>
-          )}
-
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input Footer */}
-        <footer className="p-6 bg-gradient-to-t from-[#020617] to-transparent">
-          <div className="max-w-4xl mx-auto relative">
-
-            {fileContext && (
-              <div className="absolute -top-12 left-0 right-0 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex justify-between items-center text-xs text-emerald-400 backdrop-blur-md">
-                <span className="flex items-center gap-2">
-                  <Paperclip size={14} /> Knowledge Source: Active Document
-                </span>
-                <button onClick={() => setFileContext('')} className="hover:text-rose-400">
-                  Remove
-                </button>
+            {isEmpty && tutorReady && (
+              <div className="py-16 text-center" data-testid="empty-chat">
+                <h2 className="font-serif text-2xl font-semibold">What are you studying today?</h2>
+                <p className="mx-auto mt-2 max-w-md text-muted">
+                  Ask a question, or attach your notes with the paperclip and ask about them. Answers point to the page they came from.
+                </p>
               </div>
             )}
 
-            <form onSubmit={handleSend} className="relative group">
-              <div className="absolute inset-0 bg-violet-600/20 blur-2xl group-focus-within:bg-violet-600/40 transition-all duration-500 rounded-full -z-10" />
-              <div className="flex items-center gap-2 bg-[#1e293b] border border-white/10 rounded-[2rem] p-2 pr-4 shadow-2xl group-focus-within:border-violet-500/50 transition-all">
-                <label className="p-3 text-gray-500 hover:text-white cursor-pointer transition-colors">
-                  {fileLoading
-                    ? <Loader2 size={20} className="animate-spin" />
-                    : <Paperclip size={20} />}
-                  <input type="file" className="hidden" onChange={handleFileUpload} />
+            <div className="space-y-8">
+              {messages.map((m, i) => {
+                if (m.notice) {
+                  return (
+                    <div key={i} data-testid="message" data-role="notice" className={m.isError ? 'notice-danger' : 'notice-info'}>{m.content}</div>
+                  );
+                }
+                if (m.role === 'user') {
+                  return (
+                    <div key={i} data-testid="message" data-role="user" className="flex justify-end">
+                      <div className="max-w-[85%] whitespace-pre-wrap rounded-lg bg-subtle px-4 py-2.5 text-[15px] leading-relaxed text-ink">{m.content}</div>
+                    </div>
+                  );
+                }
+                const done = m.id && !m.streaming && !m.isError;
+                return (
+                  <article key={i} data-testid="message" data-role="assistant">
+                    {m.isError ? (
+                      <div className="notice-danger">{m.content}</div>
+                    ) : m.streaming && !m.content ? (
+                      <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" /> {loadingStatus || 'Thinking…'}</p>
+                    ) : (
+                      <div aria-live={m.streaming ? 'polite' : undefined}>
+                        <Markdown text={cleanAnswer(m.content)} cite={m.streaming ? undefined : makeCite(m.sources, openRefs[i], (n) => setOpenRefs(r => ({ ...r, [i]: n })))} />
+                        {m.stopped && <p className="mt-2 text-[13px] text-faint">Stopped.</p>}
+                      </div>
+                    )}
+
+                    <ReferenceList sources={m.sources} openRef={openRefs[i]} onOpen={(n) => setOpenRefs(r => ({ ...r, [i]: n }))} />
+
+                    {done ? (
+                      <div className="mt-3">
+                        <AnswerVisuals
+                          messageId={m.id}
+                          question={questionBefore(i)}
+                          answer={m.content}
+                          visuals={m.visuals || (m.visual ? [m.visual] : [])}
+                          disabled={streaming}
+                          onChange={(visuals) => patchMessage(i, { visuals, visual: visuals[0] ?? null })}
+                          leading={(
+                            <div className="mr-1 flex items-center">
+                              <button type="button" aria-label="This explanation helped" aria-pressed={m.feedback === 1} onClick={() => rate(i, 1)}
+                                className={`icon-btn ${m.feedback === 1 ? 'text-ok' : ''}`} title="This helped">
+                                <ThumbsUp size={15} fill={m.feedback === 1 ? 'currentColor' : 'none'} />
+                              </button>
+                              <button type="button" aria-label="This explanation did not help" aria-pressed={m.feedback === -1} onClick={() => rate(i, -1)}
+                                className={`icon-btn ${m.feedback === -1 ? 'text-danger' : ''}`} title="This didn't help">
+                                <ThumbsDown size={15} fill={m.feedback === -1 ? 'currentColor' : 'none'} />
+                              </button>
+                            </div>
+                          )}
+                        />
+                      </div>
+                    ) : (
+                      (m.visuals || (m.visual ? [m.visual] : [])).map((v, k) => <div key={k} className="mt-4"><VisualView visual={v} /></div>)
+                    )}
+
+                    {done && i === messages.length - 1 && (m.content?.toLowerCase().includes('quiz') || m.content?.toLowerCase().includes('next topic') || nextTopicSuggestion) && (
+                      <button type="button" onClick={startQuiz} className="btn-secondary mt-4">
+                        <ListChecks size={16} /> Quiz me on {nextTopicSuggestion || currentSession?.title || 'this topic'}
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+            <div ref={messagesEndRef} />
+          </div>
+        </div>
+
+        {/* Composer */}
+        <div className="shrink-0 px-6 pb-5 pt-2">
+          <div className="mx-auto w-full max-w-[760px]">
+            <form onSubmit={handleSend} className="rounded-lg border border-line bg-surface shadow-card transition-colors focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/15">
+              <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2.5 empty:hidden" data-testid="notes-tray">
+                {activeDocs.map(d => (
+                  <span key={d.id} className="chip">
+                    <Paperclip size={12} className="shrink-0 text-faint" />
+                    <span className="truncate" title={d.name}>{d.name}</span>
+                    <button type="button" onClick={() => removeDocument(d.id)} aria-label={`Stop using ${d.name}`} className="rounded p-0.5 text-faint hover:bg-subtle hover:text-ink">
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+                {fileLoading && (
+                  <span className="flex items-center gap-1.5 px-1 text-[13px] text-muted">
+                    <Loader2 size={13} className="animate-spin" />
+                    Reading {fileLoading.total > 1 ? `file ${fileLoading.index + 1} of ${fileLoading.total}: ` : ''}{fileLoading.name}…
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1 p-1.5">
+                <label className={`icon-btn cursor-pointer ${fileLoading ? 'pointer-events-none opacity-50' : ''}`} title="Attach notes (PDF, Word, text). You can pick several files.">
+                  <Paperclip size={18} />
+                  <input type="file" multiple className="hidden" accept={ACCEPTED_FILES} onChange={handleFileUpload} disabled={Boolean(fileLoading)} aria-label="Add notes files" />
                 </label>
+                <NotesLibrary attachedIds={activeDocs.map(d => d.id)} onAttach={attachFromLibrary} disabled={Boolean(fileLoading)} />
                 <input
                   type="text"
-                  placeholder="Ask your study twin anything..."
-                  className="flex-1 bg-transparent py-4 px-2 text-sm focus:outline-none"
+                  placeholder={tutorReady ? 'Ask a question…' : 'Download the tutor above to start'}
+                  aria-label="Message"
+                  className="min-w-0 flex-1 bg-transparent px-2 py-2 text-[15px] text-ink placeholder:text-faint focus:outline-none"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  disabled={loading}
+                  disabled={loading || streaming || !tutorReady}
                 />
-                <button
-                  type="submit"
-                  disabled={!input.trim() || loading}
-                  className="w-12 h-12 bg-violet-600 rounded-full flex items-center justify-center hover:bg-violet-500 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:grayscale transition-all shadow-lg"
-                >
-                  <Send size={20} />
-                </button>
+                {streaming ? (
+                  <button type="button" onClick={stopGeneration} aria-label="Stop generating" title="Stop"
+                    className="flex h-9 w-9 items-center justify-center rounded-md bg-ink text-bg hover:bg-ink/85">
+                    <Square size={13} fill="currentColor" />
+                  </button>
+                ) : (
+                  <button type="submit" disabled={!input.trim() || loading || !tutorReady} aria-label="Send" title="Send"
+                    className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-accent-ink hover:bg-accent/90 disabled:bg-subtle disabled:text-faint">
+                    <ArrowUp size={18} />
+                  </button>
+                )}
               </div>
             </form>
-
-            <div className="flex justify-center mt-4 gap-6 text-[9px] text-gray-600 uppercase tracking-[0.2em] font-black">
-              <span className="flex items-center gap-2">
-                <Sparkles size={10} className="text-amber-500" /> Puter AI V2
-              </span>
-              <span className="flex items-center gap-2">
-                <Clock size={10} /> Real-time Memory
-              </span>
-            </div>
+            <p className="mt-2 text-center text-xs text-faint">The tutor can make mistakes. Check important facts against your notes.</p>
           </div>
-        </footer>
-
+        </div>
       </main>
     </div>
   );

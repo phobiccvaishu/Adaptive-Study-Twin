@@ -1,63 +1,28 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
 import Dashboard from './pages/Dashboard';
 import QuizPage from './pages/QuizPage';
 import StudyPlanPage from './pages/StudyPlanPage';
 import ChatTutorPage from './pages/ChatTutorPage';
 
-const ProtectedRoute = ({ children }) => {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" />;
-  return children;
-};
+// Desktop builds load from app://bundle (served by Electron); Capacitor serves from
+// http://localhost. Both support history routing, but a file:// fallback needs hashes.
+const Router = window.location.protocol === 'file:' ? HashRouter : BrowserRouter;
 
+// No account is needed: the app opens straight into the tutor with the local profile.
 function App() {
   return (
     <AuthProvider>
       <Router>
-        <div className="min-h-screen bg-[#0f172a]">
+        <div className="min-h-screen bg-bg">
           <Navbar />
           <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
-            
-            <Route 
-              path="/dashboard" 
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/quiz" 
-              element={
-                <ProtectedRoute>
-                  <QuizPage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/study-plan" 
-              element={
-                <ProtectedRoute>
-                  <StudyPlanPage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/chat" 
-              element={
-                <ProtectedRoute>
-                  <ChatTutorPage />
-                </ProtectedRoute>
-              } 
-            />
+            <Route path="/chat" element={<ChatTutorPage />} />
+            <Route path="/quiz" element={<QuizPage />} />
+            <Route path="/study-plan" element={<StudyPlanPage />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>
         </div>
       </Router>

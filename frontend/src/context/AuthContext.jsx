@@ -1,52 +1,39 @@
-import { createContext, useState, useEffect, useContext } from 'react';
-import api from '../services/api';
+import { useState } from 'react';
+import { AuthContext } from './useAuth';
 
-const AuthContext = createContext();
+/**
+ * Local profile only: the app works without an account. The profile (just a
+ * display name and course) is stored on this device.
+ */
+const KEY = 'studyTwinProfile';
+const DEFAULT_PROFILE = { name: 'Student', course: '' };
+
+function loadProfile() {
+  try {
+    return { ...DEFAULT_PROFILE, ...(JSON.parse(localStorage.getItem(KEY)) || {}) };
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem('userInfo')) || null
-  );
-  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(loadProfile);
 
-  const login = async (email, password) => {
-    setLoading(true);
-    try {
-      const { data } = await api.post('/users/login', { email, password });
-      setUser(data);
-      localStorage.setItem('userInfo', JSON.stringify(data));
-      setLoading(false);
-      return { success: true };
-    } catch (error) {
-      setLoading(false);
-      return { success: false, error: error.response?.data?.message || 'Login failed' };
-    }
+  const saveProfile = (patch) => {
+    const next = { ...user, ...patch };
+    setUser(next);
+    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+    return { success: true };
   };
 
-  const register = async (name, email, password, course) => {
-    setLoading(true);
-    try {
-      const { data } = await api.post('/users', { name, email, password, course });
-      setUser(data);
-      localStorage.setItem('userInfo', JSON.stringify(data));
-      setLoading(false);
-      return { success: true };
-    } catch (error) {
-      setLoading(false);
-      return { success: false, error: error.response?.data?.message || 'Registration failed' };
-    }
-  };
-
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('userInfo');
-  };
+  // Kept for the existing Login/Signup screens: they now just set the local profile.
+  const login = async (email) => saveProfile(email ? { email } : {});
+  const register = async (name, email, _password, course) => saveProfile({ name: name || 'Student', email, course });
+  const logout = () => {};
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, saveProfile, loading: false, isLocal: true }}>
       {children}
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

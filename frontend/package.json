@@ -7,17 +7,18 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tailwindcss/typography": "^0.5.19",
     "@xyflow/react": "^12.10.2",
-    "axios": "^1.15.1",
     "clsx": "^2.1.1",
     "d3": "^7.9.0",
-    "framer-motion": "^12.38.0",
     "lucide-react": "^1.8.0",
+    "mammoth": "^1.13.1",
     "mermaid": "^11.14.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.14.1",
@@ -27,6 +28,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
@@ -35,8 +38,10 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.5.0",
+    "jsdom": "^29.1.1",
     "postcss": "^8.5.10",
     "tailwindcss": "^3.4.19",
-    "vite": "^8.0.9"
+    "vite": "^8.0.9",
+    "vitest": "^5.1.0"
   }
 }

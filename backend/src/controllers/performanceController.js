@@ -1,5 +1,6 @@
 import Performance from '../models/Performance.js';
 import StudyProfile from '../models/StudyProfile.js';
+import { rewardStyleFromQuiz } from './aiController.js';
 
 // @desc    Submit quiz result
 // @route   POST /api/performance
@@ -36,6 +37,9 @@ export const submitResult = async (req, res) => {
       }
       await profile.save();
     }
+
+    // Teach the study-style model whether the last teaching style actually worked.
+    setImmediate(() => { rewardStyleFromQuiz(req.user._id, subject, accuracy); });
 
     res.status(201).json(result);
   } catch (error) {
